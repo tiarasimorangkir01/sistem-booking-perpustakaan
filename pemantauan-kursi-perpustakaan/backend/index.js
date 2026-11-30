@@ -60,7 +60,6 @@ async function fetchFloorsFromSupabase(targetDateParam) {
         })
       : todayJakarta;
 
-    // Merah jika kursi sudah dipesan ('Aktif' atau 'Terjadwal') pada tanggal yang sedang dilihat di denah
     if (claimDateJakarta === checkDate) {
       (claim.daftar_kursi || []).forEach((seatId) => {
         occupiedSet.add(`${claim.lantai}-${seatId}`);
@@ -88,19 +87,18 @@ async function fetchFloorsFromSupabase(targetDateParam) {
   return result;
 }
 
-app.get("/api/floors", async (req, res) => {
-  try {
-    const floors = await fetchFloorsFromSupabase(req.query.date);
-    res.json(floors);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+// 1. CEK STATUS BACKEND
+app.get("/api/status", (req, res) => {
+  res.json({
+    status: "success",
+    message: "Backend berhasil terhubung!",
+  });
 });
 
 // 2. AMBIL DATA KURSI PER LANTAI (DINAMIS)
 app.get("/api/floors", async (req, res) => {
   try {
-    const floors = await fetchFloorsFromSupabase();
+    const floors = await fetchFloorsFromSupabase(req.query.date);
     res.json(floors);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -249,54 +247,7 @@ app.get("/api/history/:nim", async (req, res) => {
   }
 });
 
-// 7. SIMPAN KLAIM KURSI KE SUPABASE (MENDUKUNG TANGGAL & JAM BESOK)
-app.post("/api/claim", async (req, res) => {
-  try {
-    const { floorId, seats, duration, nim, bookingDate, startHour } = req.body;
-    const { data, error } = await supabase.rpc("klaim_kursi", {
-      p_nim: nim || "2310511042",
-      p_lantai: Number(floorId),
-      p_kursi: seats,
-      p_durasi: Number(duration || 2),
-      p_tanggal: bookingDate || null,
-      p_jam_mulai: startHour !== undefined && startHour !== null ? Number(startHour) : null,
-    });
-
-    if (error) return res.status(400).json({ message: error.message });
-    if (!data.success) {
-      return res.status(409).json({
-        message: data.message,
-        conflictSeat: data.conflictSeat,
-      });
-    }
-
-    const floors = await fetchFloorsFromSupabase();
-    res.json({
-      message: "Klaim kursi berhasil disimpan!",
-      claim: data.claim,
-      floors,
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-if (require.main === module) {
-  const PORT = process.env.PORT || 5000;
-  app.listen(PORT, () => {
-    console.log(`Server backend berjalan di http://localhost:${PORT}`);
-  });
-}
-
-app.get("/api/status", (req, res) => {
-  res.json({
-    status: "success",
-    message: "Backend berhasil terhubung!"
-  });
-});
-
-
-// 8. SIMPAN KLAIM KURSI KE SUPABASE & KIRIM EMAIL NOTIFIKASI
+// 7. SIMPAN KLAIM KURSI KE SUPABASE & KIRIM EMAIL NOTIFIKASI
 app.post("/api/claim", async (req, res) => {
   try {
     const { floorId, seats, duration, nim, bookingDate, startHour } = req.body;
@@ -319,7 +270,6 @@ app.post("/api/claim", async (req, res) => {
       });
     }
 
-   // Ambil email & nama mahasiswa di dalam fungsi async ini
     const { data: mhs, error: mhsErr } = await supabase
       .from("mahasiswa")
       .select("nama, email")
@@ -329,18 +279,11 @@ app.post("/api/claim", async (req, res) => {
     const recipientEmail = mhs?.email || req.body.email;
     const recipientName = mhs?.nama || req.body.nama || "Mahasiswa";
 
-    console.log("Cek data mahasiswa untuk email:", {
-      targetNim,
-      mhs,
-      mhsErr,
-      recipientEmail,
-    });
-
     const floorName = FLOOR_META[Number(floorId)]?.name || `Lantai ${floorId}`;
-    const claimCode = data.claim?.kode_klaim || `CLM-${Date.now().toString().slice(-6)}`;
+    const claimCode = data.claim?.code || data.claim?.kode_klaim || `CLM-${Date.now().toString().slice(-6)}`;
     const formattedDate =
-      data.claim?.tanggal_full ||
-      data.claim?.tanggal_short ||
+      data.claim?.fullDate ||
+      data.claim?.date ||
       bookingDate ||
       new Date().toLocaleDateString("id-ID", {
         day: "numeric",
@@ -349,11 +292,11 @@ app.post("/api/claim", async (req, res) => {
         timeZone: "Asia/Jakarta",
       });
     const formattedDuration =
-      data.claim?.waktu && data.claim?.durasi
-        ? `${data.claim.waktu} (${data.claim.durasi})`
+      data.claim?.time && data.claim?.duration
+        ? `${data.claim.time} (${data.claim.duration})`
         : `${duration || 2} jam`;
 
-const emailStatus = {
+    const emailStatus = {
       sent: false,
       recipientEmail: recipientEmail || null,
       targetNim,
@@ -395,6 +338,13 @@ const emailStatus = {
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
-  
 });
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    console.log(`Server backend berjalan di http://localhost:${PORT}`);
+  });
+}
+
 module.exports = app;
