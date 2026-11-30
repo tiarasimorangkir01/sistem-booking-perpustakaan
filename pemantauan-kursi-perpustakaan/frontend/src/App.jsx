@@ -780,13 +780,13 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
 
     try {
       const result = await claimSeats({
-        floorId: selectedFloor,
-        seats: selectedSeats,
-        duration,
-        nim: currentUser.nim,
-        bookingDate,
-        startHour,
-      });
+      nim: currentUser.nim,
+      floorId: activeFloorId,
+      seats: selectedSeats,
+      duration: selectedDuration,
+      bookingDate: selectedDate,
+      startHour: selectedStartHour,
+    }); 
 
       if (result.floors) {
         setFloors(result.floors);
