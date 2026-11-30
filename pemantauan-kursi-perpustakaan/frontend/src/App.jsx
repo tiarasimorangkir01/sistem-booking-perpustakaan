@@ -11,7 +11,37 @@ import {
 } from "./api";
 import "./App.css";
 
-function MapSeat({ id, top, left, w = 28, h = 24, seats, selectedSeats, onSeatClick }) {
+function DoorIcon({ className = "" }) {
+  return (
+    <svg
+      className={className}
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 14h10" />
+      <path d="M5 14V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11" />
+      <circle cx="9.2" cy="8.5" r="0.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+function MapSeat({
+  id,
+  top,
+  left,
+  w = 34,
+  h = 26,
+  seats,
+  selectedSeats,
+  onSeatClick,
+  isRoom = false,
+}) {
   const seat = seats.find((item) => item.id === id);
   const occupied = seat?.status === "occupied";
   const selected = selectedSeats.includes(id) && !occupied;
@@ -20,7 +50,9 @@ function MapSeat({ id, top, left, w = 28, h = 24, seats, selectedSeats, onSeatCl
     <button
       key={`${id}-${top}-${left}`}
       type="button"
-      className={`map-seat ${occupied ? "occupied" : selected ? "selected" : "available"}`}
+      className={`map-seat ${isRoom ? "is-room" : ""} ${
+        occupied ? "occupied" : selected ? "selected" : "available"
+      }`}
       style={{ top, left, width: w, height: h }}
       onClick={() => seat && onSeatClick(seat)}
       disabled={!seat || occupied}
@@ -31,10 +63,10 @@ function MapSeat({ id, top, left, w = 28, h = 24, seats, selectedSeats, onSeatCl
   );
 }
 
-function MapWall({ top, left, w, h, side = "left" }) {
+function MapWall({ top, left, w, h }) {
   return (
     <div
-      className={`map-wall ${side}`}
+      className="map-wall-box"
       style={{ top, left, width: w, height: h }}
     />
   );
@@ -43,22 +75,33 @@ function MapWall({ top, left, w, h, side = "left" }) {
 function MapTable({ top, left, w = 62, h = 26, round = false }) {
   return (
     <div
-      className={`map-table ${round ? "round" : ""}`}
+      className={`map-table-box ${round ? "round" : ""}`}
       style={{ top, left, width: w, height: h }}
     />
   );
 }
 
-function MapDivider({ top, left, w = 7, h = 45 }) {
-  return <div className="map-divider" style={{ top, left, width: w, height: h }} />;
+function MapDivider({ top, left, w = 8, h = 48 }) {
+  return (
+    <div
+      className="map-divider-box"
+      style={{ top, left, width: w, height: h }}
+    />
+  );
 }
 
 function MapLegend() {
   return (
-    <div className="map-legend map-legend-floor">
-      <span><i className="dot green" /> Tersedia</span>
-      <span><i className="dot red" /> Terisi / nonaktif</span>
-      <span><i className="dot blue" /> Dipilih</span>
+    <div className="map-legend-bar">
+      <span>
+        <i className="dot green" /> Tersedia
+      </span>
+      <span>
+        <i className="dot red" /> Terisi / nonaktif
+      </span>
+      <span>
+        <i className="dot blue" /> Dipilih
+      </span>
     </div>
   );
 }
@@ -68,18 +111,23 @@ function SeatMap({ floorId, seats, selectedSeats, onSeatClick }) {
   const [scale, setScale] = useState(1);
 
   const dimensions = {
-    1: { width: 610, height: 350, sourceWidth: 700, sourceHeight: 380, minX: 60, minY: 25 },
-    3: { width: 700, height: 350, sourceWidth: 850, sourceHeight: 450, minX: 40, minY: 35 },
-    4: { width: 680, height: 340, sourceWidth: 900, sourceHeight: 450, minX: 135, minY: 55 },
-  }[floorId] || { width: 680, height: 340, sourceWidth: 900, sourceHeight: 450, minX: 135, minY: 55 };
+    1: { width: 820, height: 430 },
+    3: { width: 880, height: 460 },
+    4: { width: 880, height: 440 },
+  }[floorId] || { width: 880, height: 440 };
 
   useEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
     const updateScale = () => {
-      const availableWidth = Math.max(200, element.clientWidth - 48);
-      const availableHeight = Math.max(200, element.clientHeight - 88);
-      setScale(Math.min(availableWidth / dimensions.width, availableHeight / dimensions.height));
+      const availableWidth = Math.max(260, element.clientWidth - 40);
+      const availableHeight = Math.max(260, element.clientHeight - 32);
+      const nextScale = Math.min(
+        availableWidth / dimensions.width,
+        availableHeight / dimensions.height,
+        1.15
+      );
+      setScale(nextScale);
     };
     updateScale();
     const observer = new ResizeObserver(updateScale);
@@ -87,7 +135,7 @@ function SeatMap({ floorId, seats, selectedSeats, onSeatClick }) {
     return () => observer.disconnect();
   }, [floorId, dimensions.width, dimensions.height]);
 
-  const seat = (id, top, left, w = 28, h = 24) => (
+  const seat = (id, top, left, w = 34, h = 26, isRoom = false) => (
     <MapSeat
       key={`${id}-${top}-${left}`}
       id={id}
@@ -95,25 +143,23 @@ function SeatMap({ floorId, seats, selectedSeats, onSeatClick }) {
       left={left}
       w={w}
       h={h}
+      isRoom={isRoom}
       seats={seats}
       selectedSeats={selectedSeats}
       onSeatClick={onSeatClick}
     />
   );
 
-  const renderMap = (children, className = "") => (
-    <div ref={viewportRef} className={`map-floor-viewport ${className}`}>
-      <div
-        className="map-coordinate-map"
-        style={{
-          width: dimensions.width,
-          height: dimensions.height,
-          transform: `scale(${scale})`,
-        }}
-      >
+  const renderCanvas = (children) => (
+    <div className="map-canvas-shell">
+      <div ref={viewportRef} className="map-floor-viewport">
         <div
-          className="map-geometry"
-          style={{ left: -dimensions.minX, top: -dimensions.minY, width: dimensions.sourceWidth, height: dimensions.sourceHeight }}
+          className="map-coordinate-map"
+          style={{
+            width: dimensions.width,
+            height: dimensions.height,
+            transform: `scale(${scale})`,
+          }}
         >
           {children}
         </div>
@@ -123,103 +169,244 @@ function SeatMap({ floorId, seats, selectedSeats, onSeatClick }) {
   );
 
   if (floorId === 1) {
-    return renderMap(<>
-      <MapWall top={65} left={60} w={2} h={180} />
-      <MapWall top={245} left={60} w={15} h={2} side="horizontal" />
-      <MapWall top={245} left={75} w={2} h={15} />
-      <MapWall top={275} left={60} w={2} h={60} />
-      <div className="map-door" style={{ top: 255, left: 90 }}> Pintu masuk ↑</div>
-      <MapWall top={245} left={170} w={500} h={2} side="horizontal" />
-      <MapTable top={260} left={195} w={175} h={25} />
-      <MapTable top={350} left={195} w={175} h={25} />
-      <MapTable top={255} left={495} w={35} h={35} round />
-      {seat("RD00", 25, 75, 85, 35)}
-      {seat("RD01", 25, 165, 70, 65)}
-      {seat("A12", 75, 95)}{seat("A11", 102, 95)}{seat("A10", 129, 95)}
-      {seat("A09", 156, 95)}{seat("A08", 183, 95)}{seat("A07", 210, 95)}
-      {seat("RD02", 98, 165, 70, 35)}{seat("A15", 140, 165, 70, 25)}
-      {seat("A08", 295, 205)}{seat("A07", 295, 260)}{seat("A06", 295, 315)}
-      {seat("A01", 355, 205)}{seat("A02", 355, 260)}{seat("A03", 355, 315)}
-      {seat("A16", 262, 450, 35, 25)}{seat("A18", 262, 540, 35, 25)}{seat("A17", 300, 495, 35, 25)}
-    </>, "floor-one");
+    return renderCanvas(
+      <>
+        <MapWall top={16} left={42} w={9} h={210} />
+        <MapWall top={226} left={42} w={11} h={42} />
+        <MapWall top={334} left={42} w={11} h={84} />
+        <MapWall top={74} left={140} w={9} h={152} />
+        <MapWall top={82} left={162} w={96} h={7} />
+        <MapWall top={144} left={162} w={96} h={7} />
+        <MapWall top={16} left={258} w={9} h={210} />
+        <MapWall top={226} left={175} w={635} h={8} />
+
+        <div className="map-door-vertical-wrap" style={{ top: 274, left: 16 }}>
+          <span className="door-arrow">→</span>
+          <span className="door-vertical-text">Pintu masuk</span>
+          <DoorIcon className="door-svg-rotated" />
+        </div>
+
+        <div className="map-door-inline" style={{ top: 237, left: 88 }}>
+          <DoorIcon />
+          <span>Pintu masuk</span>
+          <span className="door-arrow">↑</span>
+        </div>
+
+        <MapTable top={234} left={198} w={236} h={28} />
+        <MapTable top={388} left={198} w={236} h={26} />
+        <MapTable top={244} left={586} w={46} h={46} round />
+
+        {seat("RD00", 16, 51, 102, 50, true)}
+        {seat("RD01", 16, 162, 92, 62, true)}
+        {seat("RD02", 92, 162, 92, 48, true)}
+        {seat("A15", 154, 162, 92, 34, true)}
+
+        {seat("A12", 78, 76, 36, 23)}
+        {seat("A11", 104, 76, 36, 23)}
+        {seat("A10", 130, 76, 36, 23)}
+        {seat("A09", 156, 76, 36, 23)}
+        {seat("A08", 182, 76, 36, 23)}
+        {seat("A07", 208, 76, 36, 23)}
+
+        {seat("A08", 282, 214, 38, 30)}
+        {seat("A07", 282, 294, 38, 30)}
+        {seat("A06", 282, 374, 38, 30)}
+
+        {seat("A01", 334, 214, 38, 30)}
+        {seat("A02", 334, 294, 38, 30)}
+        {seat("A03", 334, 374, 38, 30)}
+
+        {seat("A16", 252, 542, 38, 30)}
+        {seat("A18", 252, 640, 38, 30)}
+        {seat("A17", 300, 590, 38, 30)}
+      </>
+    );
   }
 
   if (floorId === 3) {
-    return renderMap(<>
-      <MapWall top={35} left={80} w={2} h={125} />
-      <MapWall top={210} left={80} w={2} h={170} />
-      <MapWall top={200} left={100} w={35} h={2} side="horizontal" />
-      <MapWall top={200} left={135} w={2} h={185} side="right" />
-      <MapWall top={35} left={235} w={2} h={140} />
-      <MapWall top={35} left={335} w={2} h={140} />
-      <MapWall top={35} left={480} w={2} h={105} />
-      <MapWall top={140} left={480} w={235} h={2} side="horizontal" />
-      <MapWall top={140} left={715} w={2} h={100} />
-      <MapWall top={270} left={715} w={2} h={110} />
-      <MapWall top={320} left={340} w={2} h={60} />
-      <MapWall top={320} left={465} w={2} h={60} />
-      <MapWall top={320} left={590} w={2} h={60} />
-      <div className="map-door map-door-vertical" style={{ top: 165, left: 60 }}> Pintu masuk ↑</div>
-      <div className="map-door" style={{ top: 145, left: 725 }}> Pintu ↑</div>
-      {seat("RD05", 330, 40, 40, 50)}
-      {[["C01",210],["C02",235],["C03",260],["C04",285],["C05",310],["C06",335],["C07",360]].map(([id, top]) => seat(id, top, 100, 28, id === "C07" ? 25 : 22))}
-      {[["C08",235],["C09",260],["C10",285],["C11",310],["C12",335],["C13",360]].map(([id, top]) => seat(id, top, 145, 28, id === "C13" ? 25 : 22))}
-      {seat("C35",45,165,60,30)}{seat("C37",45,245)}{seat("C38",45,275)}{seat("C39",45,305)}
-      {seat("C36",85,255,65,40)}
-      {seat("C41",45,345)}{seat("C42",45,375)}{seat("C43",45,405)}{seat("C44",45,435)}
-      {seat("C40",85,360,65,40)}{seat("C45",75,435)}{seat("C46",100,435)}
-      {seat("C49",55,490,24,24)}{seat("C50",40,518,24,24)}{seat("C48",85,490,24,24)}{seat("C47",100,518,24,24)}
-      {seat("C55",45,565)}{seat("C56",45,595)}{seat("C57",45,625)}{seat("C58",45,655)}
-      {seat("C51",85,565)}{seat("C52",85,595)}{seat("C53",85,625)}{seat("C54",85,655)}
-      {[
-        { x: 225, ids: ["C18","C19","C20","C21"] },
-        { x: 335, ids: ["C22","C23","C24","C25"] },
-        { x: 445, ids: ["C26","C27","C28","C29"] },
-        { x: 555, ids: ["C30","C31","C32","C33"] },
-      ].map(({x,ids}) => <React.Fragment key={ids[0]}>
-        {seat(ids[0],215,x)}{seat(ids[1],255,x)}<MapTable top={215} left={x+35}/>
-        {seat(ids[2],215,x+70)}{seat(ids[3],255,x+70)}
-      </React.Fragment>)}
-      {seat("C14",330,215,110,45)}{seat("C15",330,345,110,45)}
-      {seat("C16",330,470,110,45)}{seat("C17",330,595,110,45)}
-    </>, "floor-three");
+    return renderCanvas(
+      <>
+        <MapWall top={16} left={40} w={9} h={46} />
+        <MapWall top={134} left={40} w={9} h={246} />
+        <MapWall top={134} left={122} w={8} h={286} />
+        <MapWall top={16} left={206} w={9} h={148} />
+        <MapWall top={16} left={354} w={9} h={148} />
+        <MapWall top={16} left={554} w={9} h={134} />
+        <MapWall top={150} left={554} w={84} h={8} />
+        <MapWall top={150} left={704} w={172} h={8} />
+        <MapTable top={68} left={680} w={180} h={12} />
+        <MapWall top={352} left={354} w={9} h={74} />
+        <MapWall top={352} left={530} w={9} h={74} />
+        <MapWall top={352} left={710} w={9} h={74} />
+
+        <div className="map-door-vertical-wrap" style={{ top: 52, left: 16 }}>
+          <DoorIcon className="door-svg-rotated" />
+          <span className="door-vertical-text">Pintu masuk</span>
+          <span className="door-arrow">→</span>
+        </div>
+
+        <div className="map-door-inline" style={{ top: 152, left: 642 }}>
+          <DoorIcon />
+          <span>Pintu</span>
+          <span className="door-arrow">↑</span>
+        </div>
+
+        <div className="map-door-vertical-wrap" style={{ top: 214, left: 856 }}>
+          <DoorIcon className="door-svg-rotated" />
+          <span className="door-vertical-text">Pintu</span>
+          <span className="door-arrow">→</span>
+        </div>
+
+        {seat("RD05", 362, 6, 46, 56, true)}
+
+        {seat("C01", 136, 74, 46, 40)}
+        {seat("C02", 182, 84, 34, 28)}
+        {seat("C03", 216, 84, 34, 28)}
+        {seat("C04", 250, 84, 34, 28)}
+        {seat("C05", 284, 84, 34, 28)}
+        {seat("C06", 318, 84, 34, 28)}
+        {seat("C07", 352, 84, 34, 28)}
+
+        {seat("C08", 156, 138, 36, 28)}
+        {seat("C09", 196, 138, 36, 28)}
+        {seat("C10", 236, 138, 36, 28)}
+        {seat("C11", 276, 138, 36, 28)}
+        {seat("C12", 316, 138, 36, 28)}
+        {seat("C13", 356, 138, 36, 28)}
+
+        {seat("C35", 32, 118, 76, 36, true)}
+
+        {seat("C37", 36, 222, 34, 28)}
+        {seat("C38", 36, 266, 34, 28)}
+        {seat("C39", 36, 310, 34, 28)}
+        {seat("C36", 88, 248, 76, 44, true)}
+
+        {seat("C41", 36, 372, 34, 28)}
+        {seat("C42", 36, 416, 34, 28)}
+        {seat("C43", 36, 460, 34, 28)}
+        {seat("C44", 36, 504, 34, 28)}
+        {seat("C45", 72, 504, 34, 28)}
+        {seat("C46", 108, 504, 34, 28)}
+        {seat("C40", 88, 400, 76, 44, true)}
+
+        {seat("C49", 46, 572, 34, 28)}
+        {seat("C50", 26, 610, 34, 28)}
+        {seat("C48", 82, 572, 34, 28)}
+        {seat("C47", 104, 610, 34, 28)}
+
+        {seat("C55", 32, 680, 36, 28)}
+        {seat("C56", 32, 728, 36, 28)}
+        {seat("C57", 32, 776, 36, 28)}
+        {seat("C58", 32, 824, 36, 28)}
+
+        {seat("C51", 92, 680, 36, 28)}
+        {seat("C52", 92, 728, 36, 28)}
+        {seat("C53", 92, 776, 36, 28)}
+        {seat("C54", 92, 824, 36, 28)}
+
+        {[
+          { x: 210, ids: ["C18", "C19", "C20", "C21"] },
+          { x: 368, ids: ["C22", "C23", "C24", "C25"] },
+          { x: 526, ids: ["C26", "C27", "C28", "C29"] },
+          { x: 684, ids: ["C30", "C31", "C32", "C33"] },
+        ].map(({ x, ids }) => (
+          <React.Fragment key={ids[0]}>
+            {seat(ids[0], 204, x, 34, 28)}
+            {seat(ids[1], 250, x, 34, 28)}
+            <MapTable top={204} left={x + 44} w={48} h={78} />
+            {seat(ids[2], 204, x + 102, 34, 28)}
+            {seat(ids[3], 250, x + 102, 34, 28)}
+          </React.Fragment>
+        ))}
+
+        {seat("C14", 362, 198, 136, 56, true)}
+        {seat("C15", 362, 376, 136, 56, true)}
+        {seat("C16", 362, 554, 136, 56, true)}
+        {seat("C17", 362, 732, 136, 56, true)}
+      </>
+    );
   }
 
-  return renderMap(<>
-    <MapWall top={65} left={135} w={2} h={235} />
-    <MapWall top={300} left={135} w={60} h={2} side="horizontal" />
-    <MapWall top={235} left={195} w={2} h={65} />
-    <MapWall top={55} left={625} w={2} h={65} />
-    <MapWall top={55} left={710} w={2} h={65} />
-    <MapWall top={300} left={265} w={550} h={2} side="horizontal" />
-    <div className="map-door" style={{ top: 293, left: 210 }}> Pintu ↓</div>
-    <div className="map-door" style={{ top: 293, left: 400 }}> Pintu ↓</div>
-    {[...Array(16)].map((_,i) => <MapDivider key={`top-${i}`} top={55} left={155+i*29} w={7} h={45}/>)}
-    {seat("RD03",60,635,70,50)}{seat("RD04",60,720,70,50)}
-    {["D34","D33","D32","D31","D30","D29"].map((id,i) => seat(id,115+i*31,140))}
-    {seat("D35",175,175)}{seat("D36",206,175)}
-    {[
-      {top:["D39","D40"],bottom:["D37","D38"]},
-      {top:["D43","D44"],bottom:["D41","D42"]},
-      {top:["D47","D48"],bottom:["D45","D46"]},
-      {top:["D51","D52"],bottom:["D49","D50"]},
-      {top:["D55","D56"],bottom:["D53","D54"]},
-      {top:["D59","D60"],bottom:["D57","D58"]},
-    ].map((group,i) => {
-      const x=300+i*78;
-      return <React.Fragment key={`group-${i}`}>
-        {seat(group.top[0],135,x)}{seat(group.top[1],135,x+32)}
-        <MapTable top={165} left={x-2} w={64} h={30}/>
-        {seat(group.bottom[0],200,x)}{seat(group.bottom[1],200,x+32)}
-      </React.Fragment>;
-    })}
-    {[0,1,2].map(i => <MapDivider key={`bottom-left-${i}`} top={240} left={305+i*28} w={7} h={45}/>)}
-    {[...Array(11)].map((_,i) => <MapDivider key={`bottom-right-${i}`} top={240} left={465+i*29} w={7} h={45}/>)}
-    {seat("D28",315,290)}{seat("D27",315,322)}{seat("D26",315,354)}
-    {["D25","D24","D23","D22","D21","D20","D19","D18","D17","D16"].map((id,i) => seat(id,315,455+i*32))}
-    {["D01","D02","D03","D04","D05"].map((id,i) => seat(id,350,290+i*32))}
-    {["D06","D07","D08","D09","D10","D11","D12","D13","D14","D15"].map((id,i) => seat(id,350,455+i*32))}
-  </>, "floor-four");
+  return renderCanvas(
+    <>
+      {[...Array(16)].map((_, i) => (
+        <MapDivider key={`top-div-${i}`} top={16} left={42 + i * 38} w={9} h={58} />
+      ))}
+
+      <MapWall top={16} left={650} w={8} h={84} />
+      <MapWall top={16} left={754} w={8} h={84} />
+
+      {seat("RD03", 24, 662, 88, 62, true)}
+      {seat("RD04", 24, 766, 88, 62, true)}
+
+      {["D34", "D33", "D32", "D31", "D30", "D29"].map((id, i) =>
+        seat(id, 98 + i * 38, 16, 36, 30)
+      )}
+      {seat("D35", 184, 58, 36, 30)}
+      {seat("D36", 222, 58, 36, 30)}
+
+      <MapWall top={326} left={16} w={76} h={8} />
+      <MapWall top={262} left={84} w={8} h={64} />
+
+      <div className="map-door-inline" style={{ top: 323, left: 112 }}>
+        <DoorIcon />
+        <span>Pintu</span>
+        <span className="door-arrow">↓</span>
+      </div>
+
+      <div className="map-door-inline" style={{ top: 323, left: 344 }}>
+        <DoorIcon />
+        <span>Pintu</span>
+        <span className="door-arrow">↓</span>
+      </div>
+
+      {[
+        { top: ["D39", "D40"], bottom: ["D37", "D38"] },
+        { top: ["D43", "D44"], bottom: ["D41", "D42"] },
+        { top: ["D47", "D48"], bottom: ["D45", "D46"] },
+        { top: ["D51", "D52"], bottom: ["D49", "D50"] },
+        { top: ["D55", "D56"], bottom: ["D53", "D54"] },
+        { top: ["D59", "D60"], bottom: ["D57", "D58"] },
+      ].map((group, i) => {
+        const x = 220 + i * 102;
+        return (
+          <React.Fragment key={`mid-group-${i}`}>
+            {seat(group.top[0], 126, x, 36, 30)}
+            {seat(group.top[1], 126, x + 46, 36, 30)}
+            <MapTable top={164} left={x - 4} w={92} h={42} />
+            {seat(group.bottom[0], 214, x, 36, 30)}
+            {seat(group.bottom[1], 214, x + 46, 36, 30)}
+          </React.Fragment>
+        );
+      })}
+
+      {[0, 1, 2].map((i) => (
+        <MapDivider key={`bot-left-${i}`} top={256} left={224 + i * 44} w={9} h={58} />
+      ))}
+      {[...Array(11)].map((_, i) => (
+        <MapDivider key={`bot-right-${i}`} top={256} left={438 + i * 40} w={9} h={58} />
+      ))}
+
+      <MapWall top={322} left={214} w={122} h={8} />
+      <MapWall top={322} left={426} w={424} h={8} />
+      <MapWall top={334} left={206} w={8} h={74} />
+
+      {seat("D28", 336, 218, 36, 30)}
+      {seat("D27", 336, 260, 36, 30)}
+      {seat("D26", 336, 302, 36, 30)}
+
+      {["D25", "D24", "D23", "D22", "D21", "D20", "D19", "D18", "D17", "D16"].map(
+        (id, i) => seat(id, 336, 426 + i * 42, 36, 30)
+      )}
+
+      {["D01", "D02", "D03", "D04", "D05"].map((id, i) =>
+        seat(id, 374, 218 + i * 42, 36, 30)
+      )}
+      {["D06", "D07", "D08", "D09", "D10", "D11", "D12", "D13", "D14", "D15"].map(
+        (id, i) => seat(id, 374, 426 + i * 42, 36, 30)
+      )}
+    </>
+  );
 }
 
 const INITIAL_FLOORS = {
