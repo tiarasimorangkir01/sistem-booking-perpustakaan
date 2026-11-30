@@ -13,6 +13,14 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY
 );
 
+const { data: mhs, error: mhsErr } = await supabase
+  .from("mahasiswa")
+  .select("nama, email")
+  .eq("nim", targetNim)
+  .maybeSingle();
+
+console.log("Cek data mahasiswa untuk email:", { targetNim, mhs, mhsErr });
+
 const FLOOR_META = {
   1: {
     id: 1,
