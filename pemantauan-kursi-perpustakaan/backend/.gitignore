@@ -1,8 +1,22 @@
 # File rahasia & environment
 .env
 *.env
+.env.*
 backend/.env
+frontend/.env
 
-# Folder dependencies (sekalian pastikan tidak ikut ter-push)
+# Folder dependencies (berlaku untuk root, backend, maupun frontend)
 node_modules/
+**/node_modules/
+
+# Build & deployment
 .vercel
+dist/
+build/
+
+# Log & sistem operasi
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
