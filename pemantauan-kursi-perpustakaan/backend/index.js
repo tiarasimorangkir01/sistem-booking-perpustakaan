@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
 const { createClient } = require("@supabase/supabase-js");
+const { sendClaimNotificationEmail } = require("./utils/mailer");
 
 const app = express();
 app.use(cors());
@@ -292,6 +293,85 @@ app.get("/api/status", (req, res) => {
     status: "success",
     message: "Backend berhasil terhubung!"
   });
+});
+
+// 8. SIMPAN KLAIM KURSI KE SUPABASE & KIRIM EMAIL NOTIFIKASI
+app.post("/api/claim", async (req, res) => {
+  try {
+    const { floorId, seats, duration, nim, bookingDate, startHour } = req.body;
+    const targetNim = nim || "2310511042";
+
+    const { data, error } = await supabase.rpc("klaim_kursi", {
+      p_nim: targetNim,
+      p_lantai: Number(floorId),
+      p_kursi: seats,
+      p_durasi: Number(duration || 2),
+      p_tanggal: bookingDate || null,
+      p_jam_mulai: startHour !== undefined && startHour !== null ? Number(startHour) : null,
+    });
+
+    if (error) return res.status(400).json({ message: error.message });
+    if (!data.success) {
+      return res.status(409).json({
+        message: data.message,
+        conflictSeat: data.conflictSeat,
+      });
+    }
+
+    // Ambil data email & nama mahasiswa dari Supabase berdasarkan NIM
+    const { data: mhs } = await supabase
+      .from("mahasiswa")
+      .select("nama, email")
+      .eq("nim", targetNim)
+      .maybeSingle();
+
+    const floorName = FLOOR_META[Number(floorId)]?.name || `Lantai ${floorId}`;
+    const claimCode = data.claim?.kode_klaim || `CLM-${Date.now().toString().slice(-6)}`;
+    const formattedDate =
+      data.claim?.tanggal_full ||
+      data.claim?.tanggal_short ||
+      bookingDate ||
+      new Date().toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      });
+    const formattedDuration =
+      data.claim?.waktu && data.claim?.durasi
+        ? `${data.claim.waktu} (${data.claim.durasi})`
+        : `${duration || 2} jam`;
+
+    // Kirim notifikasi email (gunakan await agar tidak terpotong oleh Serverless Vercel)
+    if (mhs?.email) {
+      try {
+        await sendClaimNotificationEmail({
+          toEmail: mhs.email,
+          nama: mhs.nama || "Mahasiswa",
+          nim: targetNim,
+          floorName,
+          seats,
+          date: formattedDate,
+          duration: formattedDuration,
+          claimCode,
+        });
+        console.log(`Email konfirmasi terkirim ke ${mhs.email}`);
+      } catch (emailErr) {
+        console.error("Gagal mengirim email notifikasi klaim:", emailErr.message);
+      }
+    } else {
+      console.warn(`Email tidak ditemukan untuk NIM ${targetNim}`);
+    }
+
+    const floors = await fetchFloorsFromSupabase(bookingDate);
+    res.json({
+      message: "Klaim kursi berhasil disimpan!",
+      claim: data.claim,
+      floors,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 });
 
 module.exports = app;
