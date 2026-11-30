@@ -2185,4 +2185,15 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
       )}
     </div>
   );
+
 }
+const result = await claimSeats({
+  nim: currentUser.nim,
+  nama: currentUser.nama,
+  email: currentUser.email, // Pastikan email pengguna ikut dikirim
+  floorId: activeFloorId,
+  floorName: currentFloor.name,
+  seats: selectedSeats,
+  date: selectedDate,
+  duration: selectedDuration,
+});
