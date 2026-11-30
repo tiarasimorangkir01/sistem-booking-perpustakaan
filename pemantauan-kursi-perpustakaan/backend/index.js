@@ -376,4 +376,34 @@ app.post("/api/claim", async (req, res) => {
   }
 });
 
+app.get("/api/test-email", async (req, res) => {
+  try {
+    const to = req.query.to || process.env.SMTP_USER;
+    await sendClaimNotificationEmail({
+      toEmail: to,
+      nama: "Mahasiswa Uji Coba",
+      nim: "2310511042",
+      floorName: "Lantai 1",
+      seats: ["A1"],
+      date: "30 November 2026",
+      duration: "09:00 - 11:00 (2 jam)",
+      claimCode: "TEST-001",
+    });
+    res.json({
+      success: true,
+      message: `Email berhasil dikirim ke ${to}`,
+      smtpUserTerbaca: Boolean(process.env.SMTP_USER),
+      smtpPassTerbaca: Boolean(process.env.SMTP_PASS),
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message,
+      code: err.code || null,
+      smtpUserTerbaca: Boolean(process.env.SMTP_USER),
+      smtpPassTerbaca: Boolean(process.env.SMTP_PASS),
+    });
+  }
+});
+
 module.exports = app;
