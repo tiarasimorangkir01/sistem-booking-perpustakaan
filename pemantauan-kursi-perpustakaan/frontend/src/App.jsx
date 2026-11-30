@@ -461,6 +461,7 @@ const INITIAL_FLOORS = {
 };
 
 export default function App() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState("Menghubungkan...");
   useEffect(() => {
     getApiStatus()
@@ -1140,36 +1141,62 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
 
   return (
     <div className="dashboard-layout fade-in">
-      <aside className="sidebar">
+      {/* Backdrop gelap saat menu HP terbuka */}
+      {mobileMenuOpen && (
+        <div
+          className="mobile-sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      <aside className={`sidebar ${mobileMenuOpen ? "open" : ""}`}>
         <div>
-          <div
-            className="sidebar-brand"
-            onClick={() => setActiveMenu("home")}
-            style={{ cursor: "pointer" }}
-          >
-            <div className="logo-box-green">📖</div>
-            <div>
-              <strong>Perpustakaan</strong>
-              <span>UPNVJ</span>
+          <div className="sidebar-brand-row">
+            <div
+              className="sidebar-brand"
+              onClick={() => {
+                setActiveMenu("home");
+                setMobileMenuOpen(false);
+              }}
+              style={{ cursor: "pointer" }}
+            >
+              <div className="logo-box-green">📖</div>
+              <div>
+                <strong>Perpustakaan</strong>
+                <span>UPNVJ</span>
+              </div>
             </div>
+
+            <button
+              type="button"
+              className="mobile-close-sidebar"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Tutup menu"
+            >
+              ✕
+            </button>
           </div>
 
           <div className="menu-group">
             <span className="menu-title">MENU UTAMA</span>
             <button
               className={`menu-item ${activeMenu === "home" ? "active" : ""}`}
-              onClick={() => setActiveMenu("home")}
+              onClick={() => {
+                setActiveMenu("home");
+                setMobileMenuOpen(false);
+              }}
             >
-              <span></span> Home
+              <span>🏠</span> Home
             </button>
             <button
               className={`menu-item ${activeMenu === "seats" ? "active" : ""}`}
               onClick={() => {
                 setActiveMenu("seats");
                 setClaimStep(1);
+                setMobileMenuOpen(false);
               }}
             >
-              <span></span> Denah Kursi
+              <span>🪑</span> Denah Kursi
             </button>
             <button
               className={`menu-item ${
@@ -1177,6 +1204,7 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
               }`}
               onClick={async () => {
                 setActiveMenu("history");
+                setMobileMenuOpen(false);
                 try {
                   const latestHistory = await getHistory(currentUser.nim);
                   setHistoryList(Array.isArray(latestHistory) ? latestHistory : []);
@@ -1185,7 +1213,7 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
                 }
               }}
             >
-              <span></span> Riwayat
+              <span>🕒</span> Riwayat
             </button>
           </div>
         </div>
@@ -1193,13 +1221,14 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
         <div className="sidebar-footer">
           <button
             className="librarian-btn"
-            onClick={() =>
+            onClick={() => {
+              setMobileMenuOpen(false);
               triggerToast(
                 "Pustakawan Online",
                 `Halo ${(currentUser.nama || "Mahasiswa").split(" ")[0]}! Ada yang bisa kami bantu terkait ketersediaan kursi?`,
                 "success"
-              )
-            }
+              );
+            }}
           >
             💬 Hubungi pustakawan ↗
           </button>
@@ -1209,15 +1238,27 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
 
       <div className="main-area">
         <header className="topbar">
-          <div>
-            <h4>Halo, {(currentUser.nama || "Mahasiswa").split(" ")[0]}</h4>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-hamburger-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+            >
+              ☰
+            </button>
+            <div>
+              <h4>Halo, {(currentUser.nama || "Mahasiswa").split(" ")[0]} 👋</h4>
+              <span>{todayShort}</span>
+            </div>
           </div>
           <div className="topbar-actions">
             <button
               className="profile-pill"
               onClick={() => setProfileModal(true)}
             >
-              <span className="avatar-np">{userInitials}</span> Profil
+              <span className="avatar-np">{userInitials}</span>
+              <span className="profile-label-text">Profil</span>
             </button>
             <button
               className="logout-btn"
@@ -1230,7 +1271,7 @@ const tomorrowISO = formatDateISO(nextOpenDayObj);
                 );
               }}
             >
-              ↪ Logout
+              ↪ <span className="logout-label-text">Logout</span>
             </button>
           </div>
         </header>
