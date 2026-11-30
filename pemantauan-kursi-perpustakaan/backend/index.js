@@ -353,6 +353,16 @@ app.post("/api/claim", async (req, res) => {
         ? `${data.claim.waktu} (${data.claim.durasi})`
         : `${duration || 2} jam`;
 
+const emailStatus = {
+      sent: false,
+      recipientEmail: recipientEmail || null,
+      targetNim,
+      dbEmail: mhs?.email || null,
+      bodyEmail: req.body.email || null,
+      dbError: mhsErr?.message || null,
+      smtpError: null,
+    };
+
     if (recipientEmail) {
       try {
         await sendClaimNotificationEmail({
@@ -365,22 +375,26 @@ app.post("/api/claim", async (req, res) => {
           duration: formattedDuration,
           claimCode,
         });
+        emailStatus.sent = true;
         console.log(`Email konfirmasi terkirim ke ${recipientEmail}`);
       } catch (emailErr) {
+        emailStatus.smtpError = emailErr.message;
         console.error("Gagal mengirim email notifikasi klaim:", emailErr.message);
       }
     } else {
       console.warn(`Email tidak ditemukan untuk NIM ${targetNim}`);
     }
+
     const floors = await fetchFloorsFromSupabase(bookingDate);
     res.json({
       message: "Klaim kursi berhasil disimpan!",
       claim: data.claim,
       floors,
+      emailStatus,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
+  
 });
-
 module.exports = app;
