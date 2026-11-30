@@ -13,14 +13,6 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY
 );
 
-const { data: mhs, error: mhsErr } = await supabase
-  .from("mahasiswa")
-  .select("nama, email")
-  .eq("nim", targetNim)
-  .maybeSingle();
-
-console.log("Cek data mahasiswa untuk email:", { targetNim, mhs, mhsErr });
-
 const FLOOR_META = {
   1: {
     id: 1,
@@ -303,6 +295,7 @@ app.get("/api/status", (req, res) => {
   });
 });
 
+
 // 8. SIMPAN KLAIM KURSI KE SUPABASE & KIRIM EMAIL NOTIFIKASI
 app.post("/api/claim", async (req, res) => {
   try {
@@ -326,12 +319,14 @@ app.post("/api/claim", async (req, res) => {
       });
     }
 
-    // Ambil data email & nama mahasiswa dari Supabase berdasarkan NIM
-    const { data: mhs } = await supabase
+    // Ambil email & nama mahasiswa di dalam fungsi async ini
+    const { data: mhs, error: mhsErr } = await supabase
       .from("mahasiswa")
       .select("nama, email")
       .eq("nim", targetNim)
       .maybeSingle();
+
+    console.log("Cek data mahasiswa untuk email:", { targetNim, mhs, mhsErr });
 
     const floorName = FLOOR_META[Number(floorId)]?.name || `Lantai ${floorId}`;
     const claimCode = data.claim?.kode_klaim || `CLM-${Date.now().toString().slice(-6)}`;
@@ -350,7 +345,6 @@ app.post("/api/claim", async (req, res) => {
         ? `${data.claim.waktu} (${data.claim.durasi})`
         : `${duration || 2} jam`;
 
-    // Kirim notifikasi email (gunakan await agar tidak terpotong oleh Serverless Vercel)
     if (mhs?.email) {
       try {
         await sendClaimNotificationEmail({
