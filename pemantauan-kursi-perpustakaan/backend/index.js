@@ -319,14 +319,22 @@ app.post("/api/claim", async (req, res) => {
       });
     }
 
-    // Ambil email & nama mahasiswa di dalam fungsi async ini
+   // Ambil email & nama mahasiswa di dalam fungsi async ini
     const { data: mhs, error: mhsErr } = await supabase
       .from("mahasiswa")
       .select("nama, email")
-      .eq("nim", targetNim)
+      .eq("nim", String(targetNim).trim())
       .maybeSingle();
 
-    console.log("Cek data mahasiswa untuk email:", { targetNim, mhs, mhsErr });
+    const recipientEmail = mhs?.email || req.body.email;
+    const recipientName = mhs?.nama || req.body.nama || "Mahasiswa";
+
+    console.log("Cek data mahasiswa untuk email:", {
+      targetNim,
+      mhs,
+      mhsErr,
+      recipientEmail,
+    });
 
     const floorName = FLOOR_META[Number(floorId)]?.name || `Lantai ${floorId}`;
     const claimCode = data.claim?.kode_klaim || `CLM-${Date.now().toString().slice(-6)}`;
@@ -345,11 +353,11 @@ app.post("/api/claim", async (req, res) => {
         ? `${data.claim.waktu} (${data.claim.durasi})`
         : `${duration || 2} jam`;
 
-    if (mhs?.email) {
+    if (recipientEmail) {
       try {
         await sendClaimNotificationEmail({
-          toEmail: mhs.email,
-          nama: mhs.nama || "Mahasiswa",
+          toEmail: recipientEmail,
+          nama: recipientName,
           nim: targetNim,
           floorName,
           seats,
@@ -357,14 +365,13 @@ app.post("/api/claim", async (req, res) => {
           duration: formattedDuration,
           claimCode,
         });
-        console.log(`Email konfirmasi terkirim ke ${mhs.email}`);
+        console.log(`Email konfirmasi terkirim ke ${recipientEmail}`);
       } catch (emailErr) {
         console.error("Gagal mengirim email notifikasi klaim:", emailErr.message);
       }
     } else {
       console.warn(`Email tidak ditemukan untuk NIM ${targetNim}`);
     }
-
     const floors = await fetchFloorsFromSupabase(bookingDate);
     res.json({
       message: "Klaim kursi berhasil disimpan!",
